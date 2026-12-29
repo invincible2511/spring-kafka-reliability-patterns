@@ -1,21 +1,21 @@
 package io.github.invincible2511.reliability.outbox;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class OutboxWriter {
 
     private final OutboxRepository repository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public OutboxWriter(OutboxRepository repository, ObjectMapper objectMapper) {
+    public OutboxWriter(OutboxRepository repository, JsonMapper jsonMapper) {
         this.repository = repository;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     /**
@@ -29,8 +29,8 @@ public class OutboxWriter {
 
     private String toJson(Object payload) {
         try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.writeValueAsString(payload);
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Event payload is not serialisable: " + payload.getClass(), e);
         }
     }

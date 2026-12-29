@@ -32,7 +32,7 @@ class RetryAndDeadLetterIT extends AbstractIntegrationTest {
         assertThat(topics.records(RETRY_2, key)).hasSize(1);
         assertThat(header(deadLetter, KafkaHeaders.EXCEPTION_CAUSE_FQCN))
                 .isEqualTo(AccountNotFoundException.class.getName());
-        assertThat(deadLetter.value()).isEqualTo(objectMapper.writeValueAsString(event));
+        assertThat(deadLetter.value()).isEqualTo(jsonMapper.writeValueAsString(event));
         assertThat(ledgerEntryCount(event.paymentId())).isZero();
         assertThat(jdbc.sql("SELECT count(*) FROM ledger.processed_event WHERE event_id = ?")
                 .param(event.eventId()).query(Integer.class).single())
@@ -67,7 +67,7 @@ class RetryAndDeadLetterIT extends AbstractIntegrationTest {
 
     private String publish(PaymentCreated event) throws Exception {
         String key = event.paymentId().toString();
-        kafkaTemplate.send(Topics.PAYMENT_EVENTS, key, objectMapper.writeValueAsString(event)).get();
+        kafkaTemplate.send(Topics.PAYMENT_EVENTS, key, jsonMapper.writeValueAsString(event)).get();
         return key;
     }
 

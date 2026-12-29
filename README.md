@@ -1,6 +1,6 @@
 # Transactional outbox, idempotent consumer and retry/DLQ patterns with Spring Boot and Kafka
 
-Runnable reference implementations of three reliability patterns for event-driven services built with Spring Boot 3, Apache Kafka and PostgreSQL: the **transactional outbox** (polling publisher with `FOR UPDATE SKIP LOCKED`), the **idempotent Kafka consumer** (deduplication in the same database transaction as the side effect), and **non-blocking retries with a dead-letter topic** (`@RetryableTopic`). Each pattern is covered by Testcontainers integration tests that show the behaviour, not just the happy path.
+Runnable reference implementations of three reliability patterns for event-driven services built with Spring Boot 4, Apache Kafka and PostgreSQL: the **transactional outbox** (polling publisher with `FOR UPDATE SKIP LOCKED`), the **idempotent Kafka consumer** (deduplication in the same database transaction as the side effect), and **non-blocking retries with a dead-letter topic** (`@RetryableTopic`). Each pattern is covered by Testcontainers integration tests that show the behaviour, not just the happy path.
 
 The domain is a small payments flow: a `payments` service accepts a payment and emits `PaymentCreated`; a `ledger` service consumes it and posts a balanced debit and credit.
 
@@ -18,7 +18,7 @@ flowchart LR
 
 Both services live in one Spring Boot application, in separate packages and separate PostgreSQL schemas, so the project runs with a single command. In production they would be separate deployables with separate databases; nothing in the code relies on them sharing one.
 
-Stack: Java 21, Spring Boot 3.5, Spring for Apache Kafka 3.3, Spring Data JDBC, Flyway, PostgreSQL 17, Kafka 3.9 (KRaft), Testcontainers.
+Stack: Java 21, Spring Boot 4.2, Spring for Apache Kafka 4.2, Spring Data JDBC, Flyway, PostgreSQL 17, Kafka 4.4 (KRaft), Testcontainers.
 
 ## Transactional outbox in Spring Boot
 

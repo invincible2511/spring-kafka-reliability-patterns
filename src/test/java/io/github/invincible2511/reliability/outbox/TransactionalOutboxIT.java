@@ -28,7 +28,7 @@ class TransactionalOutboxIT extends AbstractIntegrationTest {
     OutboxWriter outboxWriter;
 
     @Test
-    void committedPaymentIsPublishedWithTheEventIdStoredInTheOutbox() throws Exception {
+    void committedPaymentIsPublishedWithTheEventIdStoredInTheOutbox() {
         Payment payment = paymentService.accept(request());
         String key = payment.id().toString();
 
@@ -36,7 +36,7 @@ class TransactionalOutboxIT extends AbstractIntegrationTest {
 
         UUID storedEventId = jdbc.sql("SELECT event_id FROM payments.outbox_event WHERE message_key = ?")
                 .param(key).query(UUID.class).single();
-        PaymentCreated published = objectMapper.readValue(record.value(), PaymentCreated.class);
+        PaymentCreated published = jsonMapper.readValue(record.value(), PaymentCreated.class);
         assertThat(published.eventId()).isEqualTo(storedEventId);
         assertThat(published.paymentId()).isEqualTo(payment.id());
         assertThat(new String(record.headers().lastHeader(OutboxRelay.EVENT_ID_HEADER).value()))

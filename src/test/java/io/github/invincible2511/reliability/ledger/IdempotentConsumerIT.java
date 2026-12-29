@@ -12,21 +12,19 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 class IdempotentConsumerIT extends AbstractIntegrationTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
 
     @Autowired
-    TestRestTemplate http;
+    RestTestClient http;
 
     @Test
     void sameEventDeliveredTwiceIsPostedOnce() throws Exception {
         PaymentCreated event = paymentEvent("ACC-1001", "ACC-1002", "30.00", "USD");
-        String json = objectMapper.writeValueAsString(event);
+        String json = jsonMapper.writeValueAsString(event);
         double duplicatesBefore = duplicates();
 
         kafkaTemplate.send(Topics.PAYMENT_EVENTS, event.paymentId().toString(), json).get();
@@ -40,11 +38,12 @@ class IdempotentConsumerIT extends AbstractIntegrationTest {
 
     @Test
     void outboxRedeliveryAfterAnUnconfirmedPublishDoesNotDoublePost() {
-        ResponseEntity<Map> created = http.postForEntity("/payments", Map.of(
-                "payerAccount", "ACC-1001", "payeeAccount", "ACC-1002", "amount", "7.25", "currency", "USD"),
-                Map.class);
-        assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        UUID paymentId = UUID.fromString((String) created.getBody().get("id"));
+        Map<?, ?> created = http.post().uri("/payments").body(Map.of(
+                "payerAccount", "ACC-1001", "payeeAccount", "ACC-1002", "amount", "7.25", "currency", "USD"))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(Map.class).returnResult().getResponseBody();
+        UUID paymentId = UUID.fromString((String) created.get("id"));
         await().atMost(TIMEOUT).until(() -> ledgerEntryCount(paymentId) == 2);
         double duplicatesBefore = duplicates();
 
@@ -54,14 +53,16 @@ class IdempotentConsumerIT extends AbstractIntegrationTest {
 
         await().atMost(TIMEOUT).until(() -> duplicates() > duplicatesBefore);
         assertThat(ledgerEntryCount(paymentId)).isEqualTo(2);
-        assertThat(http.getForObject("/ledger/accounts/ACC-1002", Map.class)).containsKey("balance");
+        http.get().uri("/ledger/accounts/ACC-1002").exchange()
+                .expectStatus().isOk()
+                .expectBody().jsonPath("$.balance").exists();
     }
 
     @Test
     void postingIsBalanced() throws Exception {
         PaymentCreated event = paymentEvent("ACC-1002", "ACC-1001", "5.00", "USD");
         kafkaTemplate.send(Topics.PAYMENT_EVENTS, event.paymentId().toString(),
-                objectMapper.writeValueAsString(event)).get();
+                jsonMapper.writeValueAsString(event)).get();
 
         await().atMost(TIMEOUT).until(() -> ledgerEntryCount(event.paymentId()) == 2);
         BigDecimal net = jdbc.sql("""

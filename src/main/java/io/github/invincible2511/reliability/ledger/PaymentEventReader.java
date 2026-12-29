@@ -1,20 +1,20 @@
 package io.github.invincible2511.reliability.ledger;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectReader;
 import io.github.invincible2511.reliability.events.PaymentCreated;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectReader;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 class PaymentEventReader {
 
     private final ObjectReader reader;
 
-    PaymentEventReader(ObjectMapper objectMapper) {
+    PaymentEventReader(JsonMapper jsonMapper) {
         // Tolerant reader: the producer may add fields without breaking this consumer.
-        this.reader = objectMapper.readerFor(PaymentCreated.class)
+        this.reader = jsonMapper.readerFor(PaymentCreated.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
 
@@ -25,7 +25,7 @@ class PaymentEventReader {
         PaymentCreated event;
         try {
             event = reader.readValue(json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new InvalidEventException("Payment event is not valid JSON", e);
         }
         if (event.eventId() == null || event.paymentId() == null || event.payerAccount() == null

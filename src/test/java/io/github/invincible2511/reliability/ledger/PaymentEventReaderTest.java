@@ -3,8 +3,6 @@ package io.github.invincible2511.reliability.ledger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.github.invincible2511.reliability.events.PaymentCreated;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,23 +11,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.json.JsonMapper;
 
 class PaymentEventReaderTest {
 
-    private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
-    private final PaymentEventReader reader = new PaymentEventReader(objectMapper);
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final PaymentEventReader reader = new PaymentEventReader(jsonMapper);
 
     @Test
-    void readsWhatThePaymentsServiceWrites() throws Exception {
+    void readsWhatThePaymentsServiceWrites() {
         PaymentCreated event = new PaymentCreated(UUID.randomUUID(), UUID.randomUUID(), "ACC-1001", "ACC-1002",
                 new BigDecimal("10.50"), "USD", Instant.parse("2026-01-01T00:00:00Z"));
 
-        assertThat(reader.read(objectMapper.writeValueAsString(event))).isEqualTo(event);
+        assertThat(reader.read(jsonMapper.writeValueAsString(event))).isEqualTo(event);
     }
 
     @Test
-    void ignoresFieldsItDoesNotKnow() throws Exception {
-        String json = objectMapper.writeValueAsString(new PaymentCreated(UUID.randomUUID(), UUID.randomUUID(),
+    void ignoresFieldsItDoesNotKnow() {
+        String json = jsonMapper.writeValueAsString(new PaymentCreated(UUID.randomUUID(), UUID.randomUUID(),
                 "ACC-1001", "ACC-1002", BigDecimal.ONE, "USD", Instant.now()));
 
         PaymentCreated event = reader.read(json.replaceFirst("\\{", "{\"addedLater\":true,"));

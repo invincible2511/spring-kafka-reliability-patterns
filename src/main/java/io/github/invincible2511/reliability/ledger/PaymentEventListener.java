@@ -9,12 +9,12 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.header.Header;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.kafka.annotation.BackOff;
 import org.springframework.kafka.annotation.DltHandler;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.annotation.RetryableTopic;
 import org.springframework.kafka.retrytopic.TopicSuffixingStrategy;
 import org.springframework.kafka.support.KafkaHeaders;
-import org.springframework.retry.annotation.Backoff;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,10 +44,10 @@ class PaymentEventListener {
 
     @RetryableTopic(
             attempts = "${ledger.retry.attempts:4}",
-            backoff = @Backoff(
-                    delayExpression = "${ledger.retry.initial-delay-ms:1000}",
-                    multiplierExpression = "${ledger.retry.multiplier:2}",
-                    maxDelayExpression = "${ledger.retry.max-delay-ms:30000}"),
+            backOff = @BackOff(
+                    delayString = "${ledger.retry.initial-delay-ms:1000}",
+                    multiplierString = "${ledger.retry.multiplier:2}",
+                    maxDelayString = "${ledger.retry.max-delay-ms:30000}"),
             exclude = InvalidEventException.class,
             numPartitions = "3",
             topicSuffixingStrategy = TopicSuffixingStrategy.SUFFIX_WITH_INDEX_VALUE)

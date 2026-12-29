@@ -1,6 +1,5 @@
 package io.github.invincible2511.reliability.support;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.invincible2511.reliability.events.PaymentCreated;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -10,13 +9,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.kafka.KafkaConnectionDetails;
+import org.springframework.boot.kafka.autoconfigure.KafkaConnectionDetails;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -26,6 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
                 "ledger.retry.multiplier=2",
                 "ledger.retry.max-delay-ms=5000"
         })
+@AutoConfigureRestTestClient
 @Import(TestcontainersConfiguration.class)
 @Testcontainers(disabledWithoutDocker = true)
 public abstract class AbstractIntegrationTest {
@@ -40,7 +42,7 @@ public abstract class AbstractIntegrationTest {
     protected KafkaTemplate<String, String> kafkaTemplate;
 
     @Autowired
-    protected ObjectMapper objectMapper;
+    protected JsonMapper jsonMapper;
 
     @Autowired
     protected MeterRegistry meterRegistry;

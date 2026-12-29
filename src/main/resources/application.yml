@@ -13,6 +13,8 @@ spring:
         # Idempotence keeps per-partition order and avoids broker-side duplicates on producer retries.
         enable.idempotence: true
         delivery.timeout.ms: 30000
+        # delivery.timeout.ms must cover linger.ms + request.timeout.ms (30000); Kafka 4 clients linger 5 ms by default.
+        linger.ms: 0
     consumer:
       auto-offset-reset: earliest
       enable-auto-commit: false
