@@ -28,7 +28,7 @@ class OutboxConcurrentRelayIT extends AbstractIntegrationTest {
         for (int i = 0; i < 6; i++) {
             String key = "key-" + i;
             transactionTemplate.executeWithoutResult(
-                    status -> outbox.insert(UUID.randomUUID(), "test-topic", key, "Test", "{}"));
+                    status -> outbox.insert(UUID.randomUUID(), "test-topic", key, "Test", "{}", null));
         }
     }
 
@@ -39,14 +39,14 @@ class OutboxConcurrentRelayIT extends AbstractIntegrationTest {
         ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             Future<List<Long>> first = executor.submit(() -> transactionTemplate.execute(status -> {
-                List<Long> ids = ids(outbox.lockNextBatch(4));
+                List<Long> ids = ids(outbox.lockNextBatch(4, new String[0]));
                 firstHoldsLocks.countDown();
                 awaitQuietly(releaseFirst);
                 return ids;
             }));
             assertThat(firstHoldsLocks.await(10, TimeUnit.SECONDS)).isTrue();
 
-            List<Long> second = transactionTemplate.execute(status -> ids(outbox.lockNextBatch(10)));
+            List<Long> second = transactionTemplate.execute(status -> ids(outbox.lockNextBatch(10, new String[0])));
             releaseFirst.countDown();
 
             assertThat(first.get(10, TimeUnit.SECONDS)).hasSize(4);

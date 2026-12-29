@@ -20,6 +20,8 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection
     KafkaContainer kafka() {
-        return new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"));
+        return new KafkaContainer(DockerImageName.parse("apache/kafka:4.4.0"))
+                // A missing topic stays missing, as on most production clusters.
+                .withEnv("KAFKA_AUTO_CREATE_TOPICS_ENABLE", "false");
     }
 }

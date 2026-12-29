@@ -12,12 +12,23 @@ spring:
       properties:
         # Idempotence keeps per-partition order and avoids broker-side duplicates on producer retries.
         enable.idempotence: true
-        delivery.timeout.ms: 30000
-        # delivery.timeout.ms must cover linger.ms + request.timeout.ms (30000); Kafka 4 clients linger 5 ms by default.
+        # The relay holds row locks while it waits for Kafka, so these are much shorter than the defaults.
+        # delivery.timeout.ms must be at least linger.ms + request.timeout.ms.
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
         linger.ms: 0
+        max.block.ms: 5000
     consumer:
       auto-offset-reset: earliest
       enable-auto-commit: false
+    listener:
+      # Continues the trace from the record's traceparent header.
+      observation-enabled: true
+  task:
+    scheduling:
+      pool:
+        # Enough for every scheduled job to run at once, so a long clean-up never delays the relay.
+        size: 5
   mvc:
     problemdetails:
       enabled: true
@@ -27,7 +38,11 @@ outbox:
     enabled: true
     batch-size: 100
     poll-interval: 500ms
-    send-timeout: 30s
+    send-timeout: 10s
+    retry-delay: 5s
+  cleanup:
+    retention: 7d
+    interval: 1h
 
 ledger:
   retry:
@@ -35,9 +50,27 @@ ledger:
     initial-delay-ms: 1000
     multiplier: 2
     max-delay-ms: 30000
+  cleanup:
+    # Longer than the retention of every topic and of the outbox: an older event delivered again is processed again.
+    retention: 30d
+    interval: 1h
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        # deadletters changes data. Protect the actuator endpoints before exposing them outside your network.
+        include: health,info,metrics,prometheus,deadletters
+  # Metrics are scraped by Prometheus, not pushed.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  observations:
+    enable:
+      # The relay polls twice a second; a trace for each poll would bury the ones for payments.
+      tasks.scheduled.execution: false
+  tracing:
+    sampling:
+      # Every request, which suits a demo. Use a small fraction under real load.
+      probability: 1.0

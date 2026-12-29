@@ -1,5 +1,10 @@
 package io.github.invincible2511.reliability.outbox;
 
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
+import io.micrometer.tracing.propagation.Propagator;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -10,12 +15,19 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class OutboxWriter {
 
+    static final String TRACE_PARENT = "traceparent";
+
     private final OutboxRepository repository;
     private final JsonMapper jsonMapper;
+    private final Tracer tracer;
+    private final Propagator propagator;
 
-    public OutboxWriter(OutboxRepository repository, JsonMapper jsonMapper) {
+    public OutboxWriter(
+            OutboxRepository repository, JsonMapper jsonMapper, Tracer tracer, Propagator propagator) {
         this.repository = repository;
         this.jsonMapper = jsonMapper;
+        this.tracer = tracer;
+        this.propagator = propagator;
     }
 
     /**
@@ -24,7 +36,18 @@ public class OutboxWriter {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void append(UUID eventId, String topic, String key, String eventType, Object payload) {
-        repository.insert(eventId, topic, key, eventType, toJson(payload));
+        repository.insert(eventId, topic, key, eventType, toJson(payload), currentTraceParent());
+    }
+
+    /** The relay publishes later on another thread, so the trace has to travel with the row. */
+    private String currentTraceParent() {
+        TraceContext context = tracer.currentTraceContext().context();
+        if (context == null) {
+            return null;
+        }
+        Map<String, String> headers = new HashMap<>();
+        propagator.inject(context, headers, Map::put);
+        return headers.get(TRACE_PARENT);
     }
 
     private String toJson(Object payload) {

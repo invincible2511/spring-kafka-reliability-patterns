@@ -11,5 +11,6 @@ public record OutboxEvent(
         String topic,
         String messageKey,
         String eventType,
-        String payload) {
+        String payload,
+        String traceParent) {
 }

@@ -19,4 +19,14 @@ interface ProcessedEventRepository extends Repository<ProcessedEvent, UUID> {
             ON CONFLICT DO NOTHING
             """)
     boolean markProcessed(String consumer, UUID eventId);
+
+    @Modifying
+    @Query("""
+            DELETE FROM ledger.processed_event WHERE (consumer, event_id) IN (
+                SELECT consumer, event_id FROM ledger.processed_event
+                WHERE processed_at < now() - make_interval(secs => :ageInSeconds)
+                LIMIT :limit
+                FOR UPDATE SKIP LOCKED)
+            """)
+    int deleteProcessedBefore(long ageInSeconds, int limit);
 }

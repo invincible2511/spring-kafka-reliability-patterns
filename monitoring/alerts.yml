@@ -1,0 +1,46 @@
+groups:
+  - name: reliability-patterns
+    rules:
+      - alert: ApplicationDown
+        expr: up{job="reliability-patterns"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.instance }} is not answering"
+
+      - alert: OutboxStuck
+        expr: max(outbox_events_oldest_age_seconds) > 60
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "An event has been waiting in the outbox for {{ $value | humanizeDuration }}"
+          description: "The relay is not running, or it cannot reach Kafka."
+
+      - alert: OutboxEventRejected
+        expr: max(outbox_events_rejected) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Kafka refused {{ $value }} outbox events"
+          description: "They are not retried. See rejection_reason in payments.outbox_event."
+
+      - alert: EventsDeadLettered
+        expr: max(ledger_dead_letters_waiting) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} payment events are waiting in the dead-letter topic"
+          description: "Fix the cause, then replay them with POST /actuator/deadletters."
+
+      - alert: ConsumerStuck
+        expr: max(kafka_consumer_last_poll_seconds_ago) > 60
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "A consumer has not asked for records for {{ $value | humanizeDuration }}"
+          description: "It is stuck on a record, or very slow. The lag metric stops updating in that state."
+
+      - alert: ConsumerLagHigh
+        expr: max(kafka_consumer_fetch_manager_records_lag_max) > 1000
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "A consumer is {{ $value }} records behind"

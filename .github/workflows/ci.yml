@@ -18,6 +18,13 @@ jobs:
       # Integration tests use Testcontainers; the hosted runner provides Docker.
       - name: Build and test
         run: mvn -B -ntp verify
+      # Without Docker the integration tests are skipped and Maven still passes.
+      - name: Check that no integration test was skipped
+        run: |
+          grep -F '<skipped>0</skipped>' target/failsafe-reports/failsafe-summary.xml
+          grep -E '<completed>[1-9]' target/failsafe-reports/failsafe-summary.xml
+      - name: Test the alert rules
+        run: docker run --rm -v "$PWD/monitoring:/m:ro" -w /m --entrypoint promtool prom/prometheus:v3.17.0 test rules alerts_test.yml
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4

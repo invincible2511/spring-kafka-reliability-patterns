@@ -1,0 +1,96 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: an event stuck in the outbox alerts after two minutes, a short backlog does not
+    interval: 1m
+    input_series:
+      - series: outbox_events_oldest_age_seconds
+        values: "0 30 0 90 150 210 270 0"
+    alert_rule_test:
+      - { eval_time: 4m, alertname: OutboxStuck, exp_alerts: [] }
+      - eval_time: 5m
+        alertname: OutboxStuck
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "An event has been waiting in the outbox for 3m 30s"
+              description: "The relay is not running, or it cannot reach Kafka."
+      - { eval_time: 7m, alertname: OutboxStuck, exp_alerts: [] }
+
+  - name: a rejected event alerts at once and until it is handled
+    interval: 1m
+    input_series:
+      - series: outbox_events_rejected
+        values: "0 1 1 0"
+    alert_rule_test:
+      - { eval_time: 0m, alertname: OutboxEventRejected, exp_alerts: [] }
+      - eval_time: 2m
+        alertname: OutboxEventRejected
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "Kafka refused 1 outbox events"
+              description: "They are not retried. See rejection_reason in payments.outbox_event."
+      - { eval_time: 3m, alertname: OutboxEventRejected, exp_alerts: [] }
+
+  - name: dead letters alert until they are replayed, also when they were there before the first scrape
+    interval: 1m
+    input_series:
+      - series: ledger_dead_letters_waiting
+        values: "1x30 0"
+    alert_rule_test:
+      - { eval_time: 31m, alertname: EventsDeadLettered, exp_alerts: [] }
+      - eval_time: 30m
+        alertname: EventsDeadLettered
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "1 payment events are waiting in the dead-letter topic"
+              description: "Fix the cause, then replay them with POST /actuator/deadletters."
+
+  - name: a consumer that stops polling alerts even though its lag metric is gone
+    interval: 1m
+    input_series:
+      - series: kafka_consumer_last_poll_seconds_ago{client_id="a"}
+        values: "0 60 120 180"
+      - series: kafka_consumer_fetch_manager_records_lag_max{client_id="a"}
+        values: "10 NaN NaN NaN"
+    alert_rule_test:
+      - { eval_time: 2m, alertname: ConsumerStuck, exp_alerts: [] }
+      - eval_time: 3m
+        alertname: ConsumerStuck
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: "A consumer has not asked for records for 3m 0s"
+              description: "It is stuck on a record, or very slow. The lag metric stops updating in that state."
+
+  - name: lag must last five minutes
+    interval: 1m
+    input_series:
+      - series: kafka_consumer_fetch_manager_records_lag_max{client_id="a"}
+        values: "5000 0 5000x6"
+    alert_rule_test:
+      - { eval_time: 6m, alertname: ConsumerLagHigh, exp_alerts: [] }
+      - eval_time: 7m
+        alertname: ConsumerLagHigh
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: "A consumer is 5000 records behind"
+
+  - name: the application is down
+    interval: 1m
+    input_series:
+      - series: up{job="reliability-patterns", instance="app:8080"}
+        values: "1 0 0"
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ApplicationDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: reliability-patterns, instance: "app:8080" }
+            exp_annotations:
+              summary: "app:8080 is not answering"
